@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Attendance</title>
+<style>
+  :root { --blue:#1f5fbf; --green:#1e8e3e; --red:#c5221f; --amber:#b06000; --grey:#5f6368; --line:#dadce0; --bg:#f6f8fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; background:var(--bg); color:#202124; font-size:16px; }
+  header { background:var(--blue); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  header h1 { margin:0; font-size:22px; }
+  #clock { font-size:18px; font-weight:600; }
+  nav { display:flex; gap:4px; background:#fff; border-bottom:1px solid var(--line); padding:0 12px; flex-wrap:wrap; }
+  nav button { border:none; background:none; padding:14px 18px; font-size:16px; cursor:pointer; color:var(--grey); border-bottom:3px solid transparent; }
+  nav button.active { color:var(--blue); border-bottom-color:var(--blue); font-weight:600; }
+  main { max-width:1000px; margin:0 auto; padding:20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
+  .card h2 { margin:0 0 6px; font-size:19px; }
+  .step { display:inline-block; background:var(--blue); color:#fff; border-radius:50%; width:28px; height:28px; text-align:center; line-height:28px; margin-right:8px; font-size:15px; }
+  .hint { color:var(--grey); margin:4px 0 12px; }
+  button.big { background:var(--blue); color:#fff; border:none; border-radius:8px; padding:12px 22px; font-size:17px; cursor:pointer; }
+  button.big:hover { filter:brightness(1.1); }
+  button.big.green { background:var(--green); }
+  button.small { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 12px; font-size:14px; cursor:pointer; }
+  button.small:hover { background:#f1f3f4; }
+  button.choice { border:2px solid var(--line); background:#fff; border-radius:6px; padding:6px 10px; font-size:14px; cursor:pointer; }
+  button.choice.sel-ok { border-color:var(--green); background:#e6f4ea; }
+  button.choice.sel-bad { border-color:var(--red); background:#fce8e6; }
+  select, input { font-size:16px; padding:9px 10px; border:1px solid #bbb; border-radius:6px; }
+  .ok { color:var(--green); font-weight:600; }
+  .bad { color:var(--red); font-weight:600; }
+  .warn { color:var(--amber); font-weight:600; }
+  .msg { padding:12px 14px; border-radius:8px; margin-top:12px; font-size:17px; }
+  .msg.ok { background:#e6f4ea; } .msg.bad { background:#fce8e6; } .msg.warn { background:#fef7e0; }
+  .counts { display:flex; gap:12px; flex-wrap:wrap; margin:10px 0; }
+  .count { background:var(--bg); border-radius:8px; padding:10px 16px; min-width:110px; }
+  .count b { display:block; font-size:26px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; }
+  .stu { border:2px solid #cfe3d4; background:#f3faf5; border-radius:8px; padding:8px 10px; cursor:pointer; text-align:left; font-size:14px; }
+  .stu small { color:var(--grey); display:block; }
+  .stu.absent { border-color:#f1b8b4; background:#fdeeed; }
+  .stu.absent::after { content:"ABSENT"; color:var(--red); font-weight:700; font-size:12px; }
+  .stu.late { border-color:#f6d58b; background:#fef7e0; }
+  .stu.late::after { content:attr(data-tag); color:var(--amber); font-weight:700; font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f1f3f4; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .hidden { display:none; }
+  .faint { color:var(--grey); font-size:14px; }
+  ol.how li { margin-bottom:8px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:13px; margin:1px 2px; }
+  .pill.bad { background:#fce8e6; } .pill.warn { background:#fef7e0; } .pill.ok { background:#e6f4ea; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart Attendance</h1>
+  <div id="clock"></div>
+</header>
+<nav>
+  <button data-tab="how" class="active">How to use</button>
+  <button data-tab="room">Take attendance</button>
+  <button data-tab="dash">Dashboard (all rooms)</button>
+  <button data-tab="hist">History</button>
+</nav>
+<main>
+
+<!-- HOW TO USE -->
+<section id="tab-how">
+  <div class="card">
+    <h2>How to use this app</h2>
+    <p class="hint">For faculty taking the 8:00 class. It takes about 2 minutes. Everything is saved on this computer automatically, and it works without internet.</p>
+    <ol class="how">
+      <li><b>Take attendance</b> tab: choose your room, then press <b>"I've arrived"</b>. The app writes down the time.</li>
+      <li>Everyone starts as <b>present</b>. Tap a student's name to mark them <b>absent</b> (tap again to undo).</li>
+      <li>If a student walks in after the start, add them under <b>Late arrivals</b> with the time they came in. Arriving by <b>8:05</b> counts as present. After 8:05 the student is <b>marked absent</b>, and the time they arrived is kept on record.</li>
+      <li>Count the heads in the room and type the number. The app tells you if it matches the list.</li>
+      <li>Press <b>"Pick 3 students"</b>. Check those 3 students' ID cards and tap what you found.</li>
+      <li>Press <b>"Submit attendance"</b>. Done.</li>
+    </ol>
+    <p>Management opens the <b>Dashboard</b> tab to see all 10 rooms in one table, with any problems shown in red. The <b>History</b> tab lists every action with its time, and can download it as a spreadsheet (CSV).</p>
+    <p class="faint">All students, faculty and ID numbers in this app are made up for the assignment. Each day starts fresh; earlier days stay in History.</p>
+    <button class="big" onclick="showTab('room')">Start taking attendance</button>
+  </div>
+</section>
+
+<!-- TAKE ATTENDANCE -->
+<section id="tab-room" class="hidden">
+  <div class="card">
+    <h2><span class="step">1</span>Choose your room</h2>
+    <div class="row" style="margin-top:10px">
+      <select id="roomSelect"></select>
+      <span id="facultyName" class="faint"></span>
+    </div>
+    <div id="arriveBox" style="margin-top:14px"></div>
+  </div>
+
+  <div id="roomSteps" class="hidden">
+    <div class="card">
+      <h2><span class="step">2</span>Mark absent students</h2>
+      <p class="hint">Everyone is present to start with. Tap a name to mark that student absent. Tap again to undo.</p>
+      <div class="row" style="margin-bottom:10px">
+        <input id="search" placeholder="Search name or roll no." style="flex:1;min-width:200px">
+      </div>
+      <div class="counts" id="counts"></div>
+      <div class="grid" id="studentGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>Late arrivals</h2>
+      <p class="hint">Pick the student and the time they walked in (it fills in the current time). Arriving by 8:05 counts as present. After 8:05 the student is marked absent, and the arrival time is kept on record.</p>
+      <div class="row">
+        <select id="lateStudent" style="min-width:260px"></select>
+        <input id="lateTime" type="time">
+        <button class="big" onclick="addLate()">Add</button>
+      </div>
+      <div id="lateList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">4</span>Headcount</h2>
+      <p class="hint">Count the students actually sitting in the room and type the number.</p>
+      <div class="row">
+        <input id="headcount" type="number" min="0" max="200" placeholder="e.g. 54" style="width:140px">
+        <button class="big" onclick="saveHeadcount()">Check</button>
+      </div>
+      <div id="headcountResult"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">5</span>ID check (3 random students)</h2>
+      <p class="hint">The app picks 3 present students at random. Look at each one's ID card and tap the result.</p>
+      <button class="big" onclick="pickRandom()">Pick 3 students</button>
+      <div id="idCheck" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">6</span>Submit</h2>
+      <div id="submitBox"></div>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="tab-dash" class="hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>All rooms</h2>
+      <div class="row"><span class="faint">Date</span><input id="dashDate" type="date"></div>
+    </div>
+    <p class="hint">Red items need a look. Rule: arriving by 8:05 = present. After 8:05 = absent, with the arrival time recorded. Headcount is compared with everyone in the room, including late arrivals.</p>
+    <div style="overflow-x:auto"><table id="dashTable"></table></div>
+    <div class="row" style="margin-top:14px">
+      <button class="small" onclick="downloadAttendance()">Download this day's attendance (CSV)</button>
+    </div>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<section id="tab-hist" class="hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>History (audit log)</h2>
+      <button class="small" onclick="downloadLog()">Download history (CSV)</button>
+    </div>
+    <p class="hint">Every action, newest first. Nothing is ever deleted from here.</p>
+    <div class="row" style="margin-bottom:10px">
+      <select id="histRoom"><option value="">All rooms</option></select>
+      <input id="histDate" type="date">
+      <button class="small" onclick="document.getElementById('histDate').value='';renderHistory()">All dates</button>
+    </div>
+    <div style="overflow-x:auto"><table id="histTable"></table></div>
+  </div>
+  <p class="faint" style="text-align:center">Testing the app? <a href="#" onclick="resetAll();return false">Erase all saved data on this computer</a></p>
+</section>
+
+</main>
+
+<script>
+// ---------- Fixed settings ----------
+const ON_TIME_BY = "08:05";          // arriving at 8:05 (up to 8:05:59) is on time
+const FACULTY_BY = "07:55";          // faculty reporting deadline from the brief
+const STORE_KEY = "smartAttendance.v1";
+
+// ---------- Fictional rooms and students ----------
+const FIRST = ['Aarav','Bhavna','Chetan','Divya','Eshan','Farah','Gautam','Hema','Imran','Jaya','Karan','Lavanya','Manish','Nisha','Omkar','Pooja','Rahul','Sneha','Tarun','Uma','Varun','Wasim','Yamini','Zubin','Anjali','Bharat','Charu','Deepak','Ekta','Firoz','Aditi','Bilal','Chitra','Dev','Esha','Gaurav','Harini','Ishaan','Jasmine','Kabir','Leela','Mohan','Naveen','Ojas','Priya','Rohit','Sana','Tanvi','Vivek','Yusuf','Zara','Arjun','Bina','Dhruv','Gita','Kiran','Meena','Nikhil','Ritu','Sahil'];
+const LAST = ['Rao','Shetty','Iyer','Nair','Menon','Gowda','Kulkarni','Reddy','Pillai','Hegde','Bhat','Joshi','Das','Khan','Patil','Shah','Verma','Kamath','Naik','Sharma','Thomas','Fernandes','Sinha','Mishra','Varma'];
+const FACULTY = ['Dr. Anand Kamath','Ms. Ritu Bansal','Mr. Sameer Qureshi','Dr. Lata Krishnan','Mr. Vikram Desai','Ms. Neha Saxena','Dr. Arjun Bhatt','Ms. Kavya Prasad','Mr. Rohan Mehta','Dr. Sunita Rao'];
+const ROOMS = [];
+for (let i = 0; i < 10; i++) {
+  const no = 101 + i, students = [];
+  for (let s = 0; s < 60; s++) {
+    const name = FIRST[(s * 7 + i * 11) % FIRST.length] + ' ' + LAST[(s * 3 + i * 5 + Math.floor(s / 25)) % LAST.length];
+    students.push({ roll: no + '-' + String(s + 1).padStart(2, '0'), name, idNo: 'ID' + (no * 1000 + s + 1) });
+  }
+  ROOMS.push({ no: String(no), faculty: FACULTY[i], students });
+}
+const roomByNo = n => ROOMS.find(r => r.no === n);
+
+// ---------- Saving (browser storage on this computer) ----------
+let DB = load();
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { days: {}, log: [] }; }
+  catch (e) { return { days: {}, log: [] }; }
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
+  catch (e) { alert("Could not save. Your browser may be blocking storage for this file."); }
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function todayStr(d = new Date()) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function timeStr(d = new Date()) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function timeSecStr(d = new Date()) { return timeStr(d) + ':' + pad(d.getSeconds()); }
+function nice(t) { // "08:04" -> "8:04 AM"
+  if (!t) return '';
+  let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return h + ':' + pad(m) + ' ' + ap;
+}
+function isOnTime(t) { return t.slice(0, 5) <= ON_TIME_BY; }
+function facultyOnTime(t) { return t.slice(0, 5) <= FACULTY_BY; }
+
+function rec(room, date = todayStr()) {
+  DB.days[date] = DB.days[date] || {};
+  if (!DB.days[date][room]) DB.days[date][room] = { arrived: null, absent: [], late: {}, headcount: null, idCheck: null, submitted: null };
+  return DB.days[date][room];
+}
+function peek(room, date) { return (DB.days[date] || {})[room] || null; }
+function log(room, action, detail = '') {
+  const d = new Date();
+  DB.log.push({ date: todayStr(d), time: timeSecStr(d), room, action, detail });
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// ---------- Summary for one room ----------
+function summary(room, date) {
+  const r = peek(room, date);
+  const total = roomByNo(room).students.length;
+  if (!r) return { started: false, total };
+  const lateRolls = Object.keys(r.late);
+  const lateOnTime = lateRolls.filter(k => isOnTime(r.late[k])).length;
+  const lateCount = lateRolls.length - lateOnTime;
+  const inRoom = total - r.absent.length;  // people physically in the room (incl. late arrivals)
+  const present = inRoom - lateCount;      // official: arrived after 8:05 = absent (brief rule)
+  const absent = r.absent.length + lateCount;
+  const flags = [];
+  if (r.arrived && !facultyOnTime(r.arrived)) flags.push(['bad', 'Faculty arrived after 7:55']);
+  if (r.headcount === null) flags.push(['warn', 'No headcount yet']);
+  else if (r.headcount !== inRoom) flags.push(['bad', `Headcount ${r.headcount} vs list ${inRoom}`]);
+  if (!r.idCheck) flags.push(['warn', 'ID check not done']);
+  else {
+    const res = Object.values(r.idCheck.results);
+    if (res.some(v => v === null)) flags.push(['warn', 'ID check unfinished']);
+    const probs = r.idCheck.picked.filter(k => r.idCheck.results[k] && r.idCheck.results[k] !== 'ok');
+    if (probs.length) flags.push(['bad', `ID problem: ${probs.length} student${probs.length > 1 ? 's' : ''}`]);
+  }
+  if (!r.submitted) flags.push(['warn', 'Not submitted']);
+  return { started: true, r, total, inRoom, present, absent, lateCount, lateOnTime, flags };
+}
+
+// ---------- Tabs ----------
+function showTab(t) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + t));
+  if (t === 'room') renderRoom();
+  if (t === 'dash') renderDash();
+  if (t === 'hist') renderHistory();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+// ---------- Clock ----------
+function tick() {
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '  ·  ' +
+    d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+}
+tick(); setInterval(tick, 1000);
+
+// ---------- Take attendance ----------
+const roomSelect = document.getElementById('roomSelect');
+roomSelect.innerHTML = '<option value="">-- Choose your room --</option>' +
+  ROOMS.map(r => `<option value="${r.no}">Room ${r.no}</option>`).join('');
+roomSelect.value = localStorage.getItem(STORE_KEY + '.room') || '';
+roomSelect.onchange = () => { localStorage.setItem(STORE_KEY + '.room', roomSelect.value); renderRoom(); };
+document.getElementById('search').oninput = renderStudents;
+
+function currentRoom() { return roomSelect.value; }
+
+function renderRoom() {
+  const room = currentRoom();
+  const box = document.getElementById('arriveBox');
+  document.getElementById('facultyName').textContent = room ? 'Faculty: ' + roomByNo(room).faculty : '';
+  if (!room) { box.innerHTML = ''; document.getElementById('roomSteps').classList.add('hidden'); return; }
+  const r = peek(room, todayStr());
+  if (!r || !r.arrived) {
+    box.innerHTML = `<button class="big green" onclick="arrive()">I've arrived</button>
+      <p class="faint">Press this when you reach the classroom. The time is recorded automatically.</p>`;
+    document.getElementById('roomSteps').classList.add('hidden');
+    return;
+  }
+  box.innerHTML = `<div class="msg ${facultyOnTime(r.arrived) ? 'ok' : 'bad'}">You arrived at <b>${nice(r.arrived)}</b>
+    ${facultyOnTime(r.arrived) ? '(by 7:55)' : '(after the 7:55 deadline)'}</div>`;
+  document.getElementById('roomSteps').classList.remove('hidden');
+  renderStudents(); renderLate(); renderHeadcount(); renderIdCheck(); renderSubmit();
+}
+
+function arrive() {
+  const room = currentRoom(); const r = rec(room);
+  r.arrived = timeSecStr();
+  log(room, 'Faculty arrived', roomByNo(room).faculty + ' at ' + nice(r.arrived));
+  save(); renderRoom();
+}
+
+function renderStudents() {
+  const room = currentRoom(); if (!room) return;
+  const r = rec(room), q = document.getElementById('search').value.trim().toLowerCase();
+  const s = summary(room, todayStr());
+  document.getElementById('counts').innerHTML =
+    `<div class="count">Total<b>${s.total}</b></div>
+     <div class="count">Present<b class="ok">${s.present}</b></div>
+     <div class="count">Absent<b class="bad">${s.absent}</b></div>
+     <div class="count">Arrived after 8:05<b class="warn">${s.lateCount}</b><span class="faint">counted absent</span></div>`;
+  document.getElementById('studentGrid').innerHTML = roomByNo(room).students
+    .filter(st => !q || st.name.toLowerCase().includes(q) || st.roll.includes(q))
+    .map(st => {
+      const abs = r.absent.includes(st.roll), lt = r.late[st.roll];
+      const cls = abs ? 'absent' : lt ? 'late' : '';
+      const tag = lt ? (isOnTime(lt) ? 'PRESENT, came ' : 'ABSENT, came ') + nice(lt) : '';
+      return `<button class="stu ${cls}" data-tag="${tag}" onclick="toggleAbsent('${st.roll}')">${esc(st.name)}<small>${st.roll}</small></button>`;
+    }).join('');
+  // late-arrival dropdown: everyone not already added as late
+  const sel = document.getElementById('lateStudent'); const keep = sel.value;
+  sel.innerHTML = '<option value="">-- Choose student --</option>' + roomByNo(room).students
+    .filter(st => !r.late[st.roll])
+    .map(st => `<option value="${st.roll}">${esc(st.name)} (${st.roll})${r.absent.includes(st.roll) ? ' - marked absent' : ''}</option>`).join('');
+  sel.value = keep;
+  if (!document.getElementById('lateTime').value) document.getElementById('lateTime').value = timeStr();
+}
+
+function toggleAbsent(roll) {
+  const room = currentRoom(), r = rec(room), st = roomByNo(room).students.find(x => x.roll === roll);
+  if (r.absent.includes(roll)) { r.absent = r.absent.filter(x => x !== roll); log(room, 'Marked present', st.name + ' (' + roll + ')'); }
+  else {
+    r.absent.push(roll); log(room, 'Marked absent', st.name + ' (' + roll + ')');
+    if (r.late[roll]) { delete r.late[roll]; log(room, 'Late arrival removed', st.name + ' (' + roll + ')'); }
+  }
+  save(); renderStudents(); renderLate(); renderHeadcount(); renderSubmit();
+}
+
+function addLate() {
+  const room = currentRoom(), r = rec(room);
+  const roll = document.getElementById('lateStudent').value, t = document.getElementById('lateTime').value;
+  if (!roll) { alert('Please choose the student first.'); return; }
+  if (!t) { alert('Please enter the time they arrived.'); return; }
+  const st = roomByNo(room).students.find(x => x.roll === roll);
+  r.late[roll] = t;
+  r.absent = r.absent.filter(x => x !== roll);   // they are here now
+  log(room, 'Late arrival added', `${st.name} (${roll}) at ${nice(t)}: ${isOnTime(t) ? 'present (by 8:05)' : 'after 8:05, marked absent'}`);
+  save();
+  document.getElementById('lateStudent').value = ''; document.getElementById('lateTime').value = timeStr();
+  renderStudents(); renderLate(); renderHeadcount(); renderSubmit();
+}
+function removeLate(roll) {
+  const room = currentRoom(), r = rec(room), st = roomByNo(room).students.find(x => x.roll === roll);
+  delete r.late[roll]; log(room, 'Late arrival removed', st.name + ' (' + roll + ')');
+  save(); renderStudents(); renderLate(); renderSubmit();
+}
+function renderLate() {
+  const room = currentRoom(), r = rec(room), rolls = Object.keys(r.late);
+  document.getElementById('lateList').innerHTML = rolls.length ? `<table><tr><th>Student</th><th>Arrived</th><th>Counts as</th><th></th></tr>` +
+    rolls.sort((a, b) => r.late[a].localeCompare(r.late[b])).map(k => {
+      const st = roomByNo(room).students.find(x => x.roll === k), ok = isOnTime(r.late[k]);
+      return `<tr><td>${esc(st.name)} (${k})</td><td>${nice(r.late[k])}</td><td class="${ok ? 'ok' : 'warn'}">${ok ? 'Present' : 'Absent (arrived late)'}</td>
+        <td><button class="small" onclick="removeLate('${k}')">Remove</button></td></tr>`;
+    }).join('') + '</table>' : '<p class="faint">No late arrivals yet.</p>';
+}
+
+function saveHeadcount() {
+  const room = currentRoom(), r = rec(room), v = document.getElementById('headcount').value;
+  if (v === '' || isNaN(+v) || +v < 0) { alert('Please type the number of students you counted.'); return; }
+  r.headcount = Math.round(+v);
+  const s = summary(room, todayStr());
+  log(room, 'Headcount entered', `${r.headcount} counted, list says ${s.inRoom} in room: ${r.headcount === s.inRoom ? 'matches' : 'does NOT match'}`);
+  save(); renderHeadcount(); renderSubmit();
+}
+function renderHeadcount() {
+  const room = currentRoom(), r = rec(room), s = summary(room, todayStr()), out = document.getElementById('headcountResult');
+  if (r.headcount === null) { out.innerHTML = ''; return; }
+  document.getElementById('headcount').value = r.headcount;
+  const diff = r.headcount - s.inRoom;
+  const lateNote = s.lateCount ? ` (${s.present} present + ${s.lateCount} who arrived after 8:05)` : '';
+  out.innerHTML = diff === 0
+    ? `<div class="msg ok">✔ Matches. You counted ${r.headcount} and the list shows ${s.inRoom} in the room${lateNote}.</div>`
+    : `<div class="msg bad">✘ Does not match. You counted ${r.headcount} but the list shows ${s.inRoom} in the room${lateNote}
+       (${Math.abs(diff)} ${diff > 0 ? 'more people in the room than on the list' : 'fewer people in the room than on the list'}).
+       Check the absent list, then count again.</div>`;
+}
+
+const ID_OUTCOMES = [['ok', 'ID matches'], ['wrong', 'Wrong person'], ['noid', 'No ID card'], ['missing', 'Not in room']];
+function pickRandom() {
+  const room = currentRoom(), r = rec(room);
+  if (r.idCheck && !confirm('Pick 3 new students? The current check will be replaced.')) return;
+  const pool = roomByNo(room).students.filter(st => !r.absent.includes(st.roll));
+  if (pool.length < 3) { alert('Fewer than 3 students are marked present.'); return; }
+  const picked = [];
+  while (picked.length < 3) { const p = pool[Math.floor(Math.random() * pool.length)].roll; if (!picked.includes(p)) picked.push(p); }
+  r.idCheck = { picked, results: Object.fromEntries(picked.map(p => [p, null])) };
+  log(room, 'ID check started', picked.map(k => roomByNo(room).students.find(x => x.roll === k).name + ' (' + k + ')').join(', '));
+  save(); renderIdCheck(); renderSubmit();
+}
+function setIdResult(roll, val) {
+  const room = currentRoom(), r = rec(room), st = roomByNo(room).students.find(x => x.roll === roll);
+  r.idCheck.results[roll] = val;
+  log(room, 'ID check result', `${st.name} (${roll}): ${ID_OUTCOMES.find(o => o[0] === val)[1]}`);
+  save(); renderIdCheck(); renderSubmit();
+}
+function renderIdCheck() {
+  const room = currentRoom(), r = rec(room), box = document.getElementById('idCheck');
+  if (!r.idCheck) { box.innerHTML = ''; return; }
+  box.innerHTML = '<table><tr><th>Student</th><th>ID number</th><th>Result</th></tr>' + r.idCheck.picked.map(k => {
+    const st = roomByNo(room).students.find(x => x.roll === k), cur = r.idCheck.results[k];
+    return `<tr><td><b>${esc(st.name)}</b><br><span class="faint">${k}</span></td><td>${st.idNo}</td><td class="row">` +
+      ID_OUTCOMES.map(([v, label]) => `<button class="choice ${cur === v ? (v === 'ok' ? 'sel-ok' : 'sel-bad') : ''}" onclick="setIdResult('${k}','${v}')">${label}</button>`).join('') +
+      '</td></tr>';
+  }).join('') + '</table>';
+}
+
+function renderSubmit() {
+  const room = currentRoom(), r = rec(room), s = summary(room, todayStr());
+  const issues = s.flags.filter(f => f[1] !== 'Not submitted');
+  let html = `<p>Present <b>${s.present}</b> · Absent <b>${s.absent}</b> (of which ${s.lateCount} arrived after 8:05)</p>`;
+  html += issues.length ? '<p>Things to note: ' + issues.map(f => `<span class="pill ${f[0]}">${f[1]}</span>`).join('') + '</p>'
+                        : '<p class="ok">Everything checks out.</p>';
+  html += `<button class="big green" onclick="submitRoom()">${r.submitted ? 'Submit again (update)' : 'Submit attendance'}</button>`;
+  if (r.submitted) html += `<div class="msg ok">Submitted at ${nice(r.submitted)}. You can still make changes and submit again.</div>`;
+  document.getElementById('submitBox').innerHTML = html;
+}
+function submitRoom() {
+  const room = currentRoom(), r = rec(room), s = summary(room, todayStr());
+  r.submitted = timeSecStr();
+  log(room, 'Attendance submitted', `Present ${s.present}, absent ${s.absent} (incl. ${s.lateCount} arrived after 8:05)`);
+  save(); renderSubmit();
+}
+
+// ---------- Dashboard ----------
+const dashDate = document.getElementById('dashDate');
+dashDate.value = todayStr(); dashDate.onchange = renderDash;
+function renderDash() {
+  const date = dashDate.value || todayStr();
+  let html = '<tr><th>Room</th><th>Faculty arrived</th><th>Present</th><th>Absent</th><th>Arrived after 8:05<br><span class="faint">(counted absent)</span></th><th>Headcount</th><th>Flags</th></tr>';
+  ROOMS.forEach(room => {
+    const s = summary(room.no, date);
+    if (!s.started || !s.r.arrived) {
+      html += `<tr><td><b>${room.no}</b><br><span class="faint">${room.faculty}</span></td><td class="bad">Not arrived</td><td>-</td><td>-</td><td>-</td><td>-</td><td><span class="pill bad">No attendance taken</span></td></tr>`;
+      return;
+    }
+    const r = s.r;
+    const hc = r.headcount === null ? '<span class="warn">Not entered</span>'
+      : r.headcount === s.inRoom ? `<span class="ok">✔ ${r.headcount} matches</span>` : `<span class="bad">✘ ${r.headcount} (list ${s.inRoom})</span>`;
+    const flags = s.flags.length ? s.flags.map(f => `<span class="pill ${f[0]}">${f[1]}</span>`).join('') : '<span class="pill ok">All good</span>';
+    html += `<tr><td><b>${room.no}</b><br><span class="faint">${room.faculty}</span></td>
+      <td class="${isOnTime(r.arrived) ? 'ok' : 'bad'}">${nice(r.arrived)}</td>
+      <td>${s.present}</td><td>${s.absent}</td><td>${s.lateCount}${s.lateOnTime ? `<br><span class="faint">(+${s.lateOnTime} came by 8:05, present)</span>` : ''}</td>
+      <td>${hc}</td><td>${flags}</td></tr>`;
+  });
+  document.getElementById('dashTable').innerHTML = html;
+}
+
+// ---------- History ----------
+const histRoom = document.getElementById('histRoom');
+histRoom.innerHTML += ROOMS.map(r => `<option value="${r.no}">Room ${r.no}</option>`).join('');
+histRoom.onchange = renderHistory;
+document.getElementById('histDate').onchange = renderHistory;
+function filteredLog() {
+  const room = histRoom.value, date = document.getElementById('histDate').value;
+  return DB.log.filter(e => (!room || e.room === room) && (!date || e.date === date)).slice().reverse();
+}
+function renderHistory() {
+  const rows = filteredLog();
+  document.getElementById('histTable').innerHTML = '<tr><th>Date</th><th>Time</th><th>Room</th><th>What happened</th><th>Details</th></tr>' +
+    (rows.length ? rows.map(e => `<tr><td>${e.date}</td><td>${nice(e.time)}</td><td>${e.room}</td><td>${esc(e.action)}</td><td>${esc(e.detail)}</td></tr>`).join('')
+                 : '<tr><td colspan="5" class="faint">Nothing recorded yet.</td></tr>');
+}
+
+// ---------- CSV downloads ----------
+function csvCell(v) { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function download(name, rows) {
+  const blob = new Blob(['﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function downloadLog() {
+  download('attendance-history.csv', [['Date', 'Time', 'Room', 'Action', 'Details']].concat(DB.log.map(e => [e.date, e.time, e.room, e.action, e.detail])));
+}
+function downloadAttendance() {
+  const date = dashDate.value || todayStr();
+  const rows = [['Date', 'Room', 'Faculty', 'Faculty arrived', 'Roll no.', 'Student', 'Status', 'Arrival time']];
+  ROOMS.forEach(room => {
+    const r = peek(room.no, date);
+    room.students.forEach(st => {
+      let status = 'Not taken', at = '';
+      if (r && r.arrived) {
+        if (r.absent.includes(st.roll)) status = 'Absent';
+        else if (r.late[st.roll]) { at = r.late[st.roll]; status = isOnTime(at) ? 'Present (arrived by 8:05)' : 'Absent (arrived late)'; }
+        else status = 'Present';
+      }
+      rows.push([date, room.no, room.faculty, r && r.arrived ? r.arrived : '', st.roll, st.name, status, at]);
+    });
+  });
+  download('attendance-' + date + '.csv', rows);
+}
+
+function resetAll() {
+  if (!confirm('Erase ALL attendance and history saved on this computer? This cannot be undone.')) return;
+  localStorage.removeItem(STORE_KEY); DB = load(); showTab('how');
+}
+
+// If the date changes while the page is open (e.g. left open overnight), refresh the view.
+let shownDay = todayStr();
+setInterval(() => { if (todayStr() !== shownDay) { shownDay = todayStr(); dashDate.value = shownDay; renderRoom(); } }, 30000);
+</script>
+</body>
+</html>
